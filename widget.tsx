@@ -10,7 +10,7 @@ import {
 } from "./commute"
 import type { Connection, Departure, CommuteConfig } from "./commute"
 import { loadConfig } from "./config"
-import { readCache, refreshingSince, saveCache, SPIN_MAX_MS } from "./refresh"
+import { FRESH_MS, readCache, saveCache } from "./refresh"
 
 const ROWS: Record<string, number> = { systemSmall: 3, systemMedium: 4, systemLarge: 9, systemExtraLarge: 9 }
 // Badge colours in BVG/VBB style
@@ -26,21 +26,21 @@ const pad = (n: number) => String(n).padStart(2, "0")
 const hhmm = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-function RefreshButton({ spinning = false }: { spinning?: boolean }) {
+/** `turnedAt`: when the refresh button last fetched; the arrow does one turn when it changes. */
+function RefreshButton({ turnedAt }: { turnedAt?: number }) {
   return <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
-    {spinning
-      // one full turn per second, around its centre; runs on the Home Screen without the script
+    {turnedAt
       ? <Image systemName="arrow.clockwise" font={13} fontWeight="semibold" foregroundStyle="systemGreen"
-          clockHandRotationEffect={{ anchor: "center", period: 1 }} />
+          symbolEffect={{ effect: "rotateClockwise", value: turnedAt, options: { nonRepeating: true } }} />
       : <Image systemName="arrow.clockwise" font={13} fontWeight="semibold" foregroundStyle="secondaryLabel" />}
   </Button>
 }
 
-function Header({ title, spinning = false }: { title: string, spinning?: boolean }) {
+function Header({ title, turnedAt }: { title: string, turnedAt?: number }) {
   return <HStack>
     <Text font={14} fontWeight="bold" lineLimit={1} minScaleFactor={0.7}>{title}</Text>
     <Spacer />
-    <RefreshButton spinning={spinning} />
+    <RefreshButton turnedAt={turnedAt} />
   </HStack>
 }
 
@@ -103,18 +103,15 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   const count = ROWS[Widget.family] ?? 4
   const t = now.getTime()
   const cached = readCache(conn, now)
-  // The refresh button is fetching right now: show the saved times with a spinning arrow.
-  const spinSince = refreshingSince(now)
   let deps: Departure[] = []
   let offline = false
   let updated = t
-  if (spinSince !== null) {
-    deps = cached ? cached.deps : []
-    if (cached) updated = cached.at
-  } else if (cached && t - cached.at < 30000) {
-    // The refresh button just fetched these: no need to ask BVG again
+  let manual = false   // shown just after the refresh button fetched new times
+  if (cached && t - cached.at < FRESH_MS) {
+    // Just fetched (usually by the refresh button): no need to ask BVG again
     deps = cached.deps
     updated = cached.at
+    manual = cached.manual
   } else {
     try {
       deps = await fetchDepartures(conn, count, cfg.changePenaltyMin)
@@ -128,25 +125,23 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   deps = deps.slice(0, count)
 
   const view = <Shell>
-    <Header title={`${conn.from.name} → ${conn.to.name}`} spinning={spinSince !== null} />
+    <Header title={`${conn.from.name} → ${conn.to.name}`} turnedAt={manual ? updated : undefined} />
     {deps.length
       ? deps.map(d => <Row d={d} compact={Widget.family === "systemSmall"} now={t} />)
       : <Text font={12} foregroundStyle="secondaryLabel">
-          {spinSince !== null ? "Refreshing…" : offline ? "Can't reach BVG right now" : "No departures found"}
+          {offline ? "Can't reach BVG right now" : "No departures found"}
         </Text>}
     <Spacer />
-    <Text font={10} foregroundStyle={offline ? "systemOrange" : "tertiaryLabel"}>
-      {spinSince !== null ? "Refreshing…" : offline ? `Offline · showing saved times` : `Updated ${hhmm(updated)}`}
+    <Text font={10} fontWeight={manual ? "semibold" : undefined}
+      foregroundStyle={offline ? "systemOrange" : manual ? "systemGreen" : "tertiaryLabel"}>
+      {offline ? `Offline · showing saved times` : manual ? `✓ Updated ${hhmm(updated)}` : `Updated ${hhmm(updated)}`}
     </Text>
   </Shell>
 
   // Ask iOS to re-run when the first train leaves, every ~5 min, or when the window closes.
   const candidates = [t + 5 * 60000, windowEnd(conn, now).getTime()]
-  // While spinning, re-run once the spin times out in case the refresh button's redraw never arrives
-  if (spinSince !== null) candidates.push(spinSince + SPIN_MAX_MS)
   if (deps.length) candidates.push(deps[0].actual + 30000)
-  // (While spinning, allow a quick re-run so a lost redraw can't leave it spinning for long.)
-  const next = new Date(Math.max(t + (spinSince !== null ? 5000 : 60000), Math.min(...candidates)))
+  const next = new Date(Math.max(t + 60000, Math.min(...candidates)))
   return { view, next }
 }
 
