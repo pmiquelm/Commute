@@ -9,7 +9,7 @@ const REFRESHING_KEY = "commute.refreshingSince"
 /** Most rows any widget size shows; the refresh button fetches this many. */
 export const MAX_ROWS = 9
 /** Stop spinning after this long even if the refresh never finished. */
-export const SPIN_MAX_MS = 20000
+export const SPIN_MAX_MS = 15000
 
 const keyOf = (c: Connection) => `${c.from.id}-${c.to.id}`
 

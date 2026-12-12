@@ -145,7 +145,8 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   // While spinning, re-run once the spin times out in case the refresh button's redraw never arrives
   if (spinSince !== null) candidates.push(spinSince + SPIN_MAX_MS)
   if (deps.length) candidates.push(deps[0].actual + 30000)
-  const next = new Date(Math.max(t + 60000, Math.min(...candidates)))
+  // (While spinning, allow a quick re-run so a lost redraw can't leave it spinning for long.)
+  const next = new Date(Math.max(t + (spinSince !== null ? 5000 : 60000), Math.min(...candidates)))
   return { view, next }
 }
 
