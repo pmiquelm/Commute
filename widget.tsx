@@ -13,6 +13,24 @@ import { loadConfig } from "./config"
 import { FRESH_MS, readCache, saveCache } from "./refresh"
 
 const ROWS: Record<string, number> = { systemSmall: 3, systemMedium: 4, systemLarge: 9, systemExtraLarge: 9 }
+
+// Layout in points. Heights are estimates of SF text line heights (about 1.2 × font size), used to
+// work out how many rows fit, so the content never overflows and gets cropped at the top and bottom.
+const PAD = { top: 14, bottom: 12, side: 14 }
+const GAP = 5          // between header, rows, spacer and footer
+const HEADER_H = 17    // 14 pt bold title
+const ROW_H = 18       // 15 pt departure time (tallest thing in a row)
+const FOOTER_H = 12    // 10 pt "Updated" line
+
+/** Rows that fit this widget on this phone, capped by the size's normal row count. */
+function rowsThatFit(): number {
+  const max = ROWS[Widget.family] ?? 4
+  const h = Widget.displaySize?.height
+  if (!h) return max
+  // children: header, n rows, spacer, footer → n + 2 gaps
+  const free = h - PAD.top - PAD.bottom - HEADER_H - FOOTER_H - 2 * GAP
+  return Math.max(1, Math.min(max, Math.floor(free / (ROW_H + GAP))))
+}
 // Badge colours in BVG/VBB style
 function lineColor(name: string) {
   if (/^U/.test(name)) return "#0a65b4"            // U-Bahn
@@ -92,15 +110,15 @@ function Row({ d, compact, now }: { d: Departure, compact: boolean, now: number 
 
 function Shell({ children }: { children: VirtualNode | VirtualNode[] }) {
   return <VStack
-    alignment="leading" spacing={7}
-    padding={{ horizontal: 14, top: 18, bottom: 12 }}
+    alignment="leading" spacing={GAP}
+    padding={{ horizontal: PAD.side, top: PAD.top, bottom: PAD.bottom }}
     frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
     widgetBackground={{ light: "white", dark: "#1c1c1e" }}
   >{children}</VStack>
 }
 
 async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
-  const count = ROWS[Widget.family] ?? 4
+  const count = rowsThatFit()
   const t = now.getTime()
   const cached = readCache(conn, now)
   let deps: Departure[] = []
