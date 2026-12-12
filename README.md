@@ -1,1 +1,84 @@
-# Commute
+# Commute widget for Scripting (BVG / VBB)
+
+An iOS home-screen widget for the [Scripting](https://scriptingapp.github.io) app that shows the
+next public-transport connections for your commute in Berlin/Brandenburg, using the free
+[BVG REST API](https://v6.bvg.transport.rest).
+
+- Shows the route for whichever **time window** is active right now (e.g. Mon–Fri 08:00–09:00 home → work).
+- All routes, including ones with changes. A route with more changes is only shown if it is
+  meaningfully faster (configurable penalty per change).
+- Sorted by arrival time, with delay, platform, the lines you change to, and a **live countdown**
+  that ticks on the Home Screen.
+- Refresh button on the widget, smart reloads (when the first train leaves / the window closes),
+  and an offline fallback showing the last saved times.
+- Outside your windows it shows the next upcoming connection.
+
+## Install
+
+1. In Scripting, create a new script (any name).
+2. Open its settings → **Remote source** and paste:
+   `https://github.com/pmiquelm/Commute`
+3. Pull/update. Turn on auto-update if you like — your config is stored separately and survives updates.
+
+## Set up
+
+Run the script (▶︎). A setup screen opens:
+
+1. **Config** — paste your config JSON (an example is pre-filled), tap **Validate**, then **Save**.
+2. **Find station IDs** — search a station name and tap a result to copy its `{ "id", "name" }`.
+3. **Preview widget** to check, then add a *Scripting* widget to your Home Screen and pick this script.
+
+### Config format
+
+```json
+{
+  "changePenaltyMin": 3,
+  "connections": [
+    { "days": [1,2,3,4,5], "start": "08:00", "end": "09:00",
+      "from": { "id": "900100003", "name": "Alexanderplatz" },
+      "to":   { "id": "900023201", "name": "Zoologischer Garten" } },
+    { "days": [1,2,3,4,5], "start": "17:00", "end": "18:30",
+      "from": { "id": "900023201", "name": "Zoologischer Garten" },
+      "to":   { "id": "900100003", "name": "Alexanderplatz" } }
+  ]
+}
+```
+
+(The stations above are just an example.)
+
+| Field | Meaning |
+| --- | --- |
+| `days` | Days the window applies: `0` = Sunday … `6` = Saturday |
+| `start`, `end` | `"HH:MM"`, 24 h, same day; `end` is exclusive |
+| `from`, `to` | Station `id` (string) and the `name` shown on the widget |
+| `changePenaltyMin` | Optional, default `3`: minutes each extra change must save to be worth showing |
+
+The first window that matches the current time wins.
+
+### Finding station IDs
+
+Use the search in the setup screen, or open
+`https://v6.bvg.transport.rest/locations?query=Alexanderplatz&results=5&poi=false&addresses=false`
+in a browser and copy the `id` of the stop you want (Berlin stops look like `9001xxxxx`).
+
+## Privacy
+
+Your connections are **never in this repository**. The setup screen saves them to
+`commute-config.json` in Scripting's App Group documents folder on your phone (readable by the
+widget, untouched by remote updates). The only network requests go to `v6.bvg.transport.rest`
+to fetch journeys for your stations.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.tsx` | Setup screen (runs when you tap ▶︎) |
+| `widget.tsx` | The widget |
+| `commute.ts` | Config validation, schedule logic, BVG API (no UI) |
+| `config.ts` | Reads/writes the private config file |
+| `app_intents.tsx` | Refresh button intent |
+
+## Credits
+
+Data: [v6.bvg.transport.rest](https://v6.bvg.transport.rest) by Jannis R (unofficial, no API key,
+please be gentle). MIT licensed.
