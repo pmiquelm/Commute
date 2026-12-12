@@ -93,7 +93,7 @@ function Row({ d, compact, now }: { d: Departure, compact: boolean, now: number 
 function Shell({ children }: { children: VirtualNode | VirtualNode[] }) {
   return <VStack
     alignment="leading" spacing={7}
-    padding={{ horizontal: 14, vertical: 12 }}
+    padding={{ horizontal: 14, top: 18, bottom: 12 }}
     frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
     widgetBackground={{ light: "white", dark: "#1c1c1e" }}
   >{children}</VStack>
