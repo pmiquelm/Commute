@@ -1,6 +1,6 @@
 {
   "name": "Commute",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Home-screen widget with the next BVG/VBB connections for your commute windows (Berlin/Brandenburg). Configure it by running the script.",
   "icon": "tram.fill",
   "color": "green"
