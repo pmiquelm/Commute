@@ -21,18 +21,17 @@ const isLockScreen = () => String(Widget.family).startsWith("accessory")
 // Layout in points. Heights are estimates of SF text line heights (about 1.2 × font size), used to
 // work out how many rows fit, so the content never overflows and gets cropped at the top and bottom.
 const PAD = { top: 14, bottom: 12, side: 14 }
-const GAP = 5          // between header, rows, spacer and footer
-const HEADER_H = 17    // 14 pt bold title
+const GAP = 5          // between header, rows and spacer
+const HEADER_H = 17    // 14 pt bold title (the update time sits in the header too)
 const ROW_H = 18       // 15 pt departure time (tallest thing in a row)
-const FOOTER_H = 12    // 10 pt "Updated" line
 
 /** Rows that fit this widget on this phone, capped by the size's normal row count. */
 function rowsThatFit(): number {
   const max = ROWS[Widget.family] ?? 4
   const h = Widget.displaySize?.height
   if (!h || isLockScreen()) return max   // Lock Screen layouts are fixed
-  // children: header, n rows, spacer, footer → n + 2 gaps
-  const free = h - PAD.top - PAD.bottom - HEADER_H - FOOTER_H - 2 * GAP
+  // children: header, n rows, spacer → n + 1 gaps
+  const free = h - PAD.top - PAD.bottom - HEADER_H - GAP
   return Math.max(1, Math.min(max, Math.floor(free / (ROW_H + GAP))))
 }
 // Badge colours in BVG/VBB style
@@ -58,10 +57,16 @@ function RefreshButton({ turnedAt }: { turnedAt?: number }) {
   </Button>
 }
 
-function Header({ title, turnedAt }: { title: string, turnedAt?: number }) {
-  return <HStack>
+/** `stamp`: short status next to the arrow, e.g. "12:03 · DB" or "Offline". */
+function Header({ title, turnedAt, stamp, stampColor = "tertiaryLabel" }: {
+  title: string, turnedAt?: number, stamp?: string, stampColor?: string,
+}) {
+  return <HStack spacing={6}>
     <Text font={14} fontWeight="bold" lineLimit={1} minScaleFactor={0.7}>{title}</Text>
     <Spacer />
+    {stamp
+      ? <Text font={10} fontWeight="medium" monospacedDigit lineLimit={1} foregroundStyle={stampColor as any}>{stamp}</Text>
+      : null}
     <RefreshButton turnedAt={turnedAt} />
   </HStack>
 }
@@ -148,18 +153,17 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   deps = deps.slice(0, count)
 
   const view = isLockScreen() ? lockLive(conn, deps, offline, t) : <Shell>
-    <Header title={`${conn.from.name} → ${conn.to.name}`} turnedAt={manual ? updated : undefined} />
+    <Header title={`${conn.from.name} → ${conn.to.name}`} turnedAt={manual ? updated : undefined}
+      stamp={offline ? "Offline"
+        : (manual ? "✓ " : "") + hhmm(updated) +
+          (Widget.family !== "systemSmall" && deps.some(d => d.src === "db") ? " · DB" : "")}
+      stampColor={offline ? "systemOrange" : manual ? "systemGreen" : "tertiaryLabel"} />
     {deps.length
       ? deps.map(d => <Row d={d} compact={Widget.family === "systemSmall"} now={t} />)
       : <Text font={12} foregroundStyle="secondaryLabel">
           {offline ? "Can't reach BVG right now" : "No departures found"}
         </Text>}
     <Spacer />
-    <Text font={10} fontWeight={manual ? "semibold" : undefined}
-      foregroundStyle={offline ? "systemOrange" : manual ? "systemGreen" : "tertiaryLabel"}>
-      {(offline ? `Offline · showing saved times` : (manual ? "✓ " : "") + `Updated ${hhmm(updated)}`) +
-        (deps.some(d => d.src === "db") ? " · DB" : "")}
-    </Text>
   </Shell>
 
   // Ask iOS to re-run a minute after the next train leaves, or when the window closes, with a

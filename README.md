@@ -9,7 +9,7 @@ next public-transport connections for your commute in Berlin/Brandenburg, using 
   meaningfully faster (configurable penalty per change).
 - Sorted by arrival time, with delay, platform, the lines you change to, and a **live countdown**
   that ticks on the Home Screen.
-- Refresh button on the widget (the arrow turns and "Updated" goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
+- Refresh button on the widget (the arrow turns and the update time in the header goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
   and an offline fallback showing the last saved times.
 - Outside your windows it shows the next upcoming connection.
 - **Lock Screen widgets** too: rectangular (route + next two departures with countdowns) and
@@ -71,7 +71,7 @@ platform and arrival from Deutsche Bahn's own system (the one behind the platfor
    create an application and subscribe it to **OpenBoards** (free plan).
 2. Enter the client ID and API key under **DB times** in the setup screen, tap **Check DB key**, then **Save**.
 
-The footer shows "· DB" when DB times are in use. If DB fails, the widget uses BVG's times; if BVG
+The Home Screen widget shows "· DB" next to the update time when DB times are in use. If DB fails, the widget uses BVG's times; if BVG
 fails, it shows direct S-Bahn/regional trains from DB alone; if both fail, the last saved times.
 The key stays in your config file on the phone.
 
