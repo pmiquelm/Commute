@@ -210,7 +210,9 @@ function lockLive(conn: Connection, deps: Departure[], offline: boolean, t: numb
         : <Image systemName={offline ? "wifi.slash" : "tram.fill"} font={18} />}
     </ZStack>
   }
-  return <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+  // The whole rectangle is a button: tapping it refreshes (budget-free), as there's no room for an arrow.
+  return <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
+   <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
     <Text font={13} fontWeight="bold" lineLimit={1} minScaleFactor={0.7}>{conn.from.name} → {conn.to.name}</Text>
     {deps.length
       ? deps.map(d => <HStack spacing={5}>
@@ -226,7 +228,8 @@ function lockLive(conn: Connection, deps: Departure[], offline: boolean, t: numb
                 frame={{ width: 40, alignment: "trailing" }} />}
         </HStack>)
       : <Text font={12}>{offline ? "Offline" : "No departures"}</Text>}
-  </VStack>
+   </VStack>
+  </Button>
 }
 
 /** Up to three short lines (circular shows an icon only). */

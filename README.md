@@ -12,8 +12,8 @@ next public-transport connections for your commute in Berlin/Brandenburg, using 
 - Refresh button on the widget (the arrow turns and "Updated" goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
   and an offline fallback showing the last saved times.
 - Outside your windows it shows the next upcoming connection.
-- **Lock Screen widgets** too: rectangular (route + next two departures with countdowns) and
-  circular (next line + countdown).
+- **Lock Screen widgets** too: rectangular (route + next two departures with countdowns; tap it to
+  refresh) and circular (next line + countdown).
 
 ## Install
 
