@@ -56,8 +56,22 @@ Run the script (▶︎). A setup screen opens:
 | `start`, `end` | `"HH:MM"`, 24 h, same day; `end` is exclusive |
 | `from`, `to` | Station `id` (string) and the `name` shown on the widget |
 | `changePenaltyMin` | Optional, default `3`: minutes each extra change must save to be worth showing |
+| `db` | Optional: `{ "clientId": "…", "apiKey": "…" }` from the DB API Marketplace (see below) |
 
 The first window that matches the current time wins.
+
+### Optional: DB times for S-Bahn and regional trains
+
+BVG plans the routes. If you add a DB key, S-Bahn and regional legs get their departure, delay,
+platform and arrival from Deutsche Bahn's own system (the one behind the platform screens) instead.
+
+1. Register at the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/),
+   create an application and subscribe it to **OpenBoards** (free plan).
+2. Add `"db": { "clientId": "…", "apiKey": "…" }` to your config, Save, and tap **Check DB key**.
+
+The footer shows "· DB" when DB times are in use. If DB fails, the widget uses BVG's times; if BVG
+fails, it shows direct S-Bahn/regional trains from DB alone; if both fail, the last saved times.
+The key stays in your config file on the phone.
 
 ### Finding station IDs
 
@@ -70,7 +84,7 @@ in a browser and copy the `id` of the stop you want (Berlin stops look like `900
 Your connections are **never in this repository**. The setup screen saves them to
 `commute-config.json` in Scripting's App Group documents folder on your phone (readable by the
 widget, untouched by remote updates). The only network requests go to `v6.bvg.transport.rest`
-to fetch journeys for your stations.
+to fetch journeys for your stations, and, if you add a DB key, to `apis.deutschebahn.com`.
 
 ## Files
 
@@ -78,7 +92,8 @@ to fetch journeys for your stations.
 | --- | --- |
 | `index.tsx` | Setup screen (runs when you tap ▶︎) |
 | `widget.tsx` | The widget (Home Screen and Lock Screen sizes) |
-| `commute.ts` | Config validation, schedule logic, BVG API (no UI) |
+| `commute.ts` | Config validation, schedule logic, BVG API, combining BVG and DB (no UI) |
+| `db.ts` | DB OpenBoards API (departure and arrival boards) |
 | `config.ts` | Reads/writes the private config file |
 | `refresh.ts` | Last fetched departures, shared by widget and refresh button |
 | `app_intents.tsx` | Refresh button intent |

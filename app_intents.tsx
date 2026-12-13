@@ -15,7 +15,7 @@ export const RefreshIntent = AppIntentManager.register({
     const conn = loaded.ok ? activeConnection(loaded.config.connections, new Date()) : undefined
     if (loaded.ok && conn) {
       try {
-        saveCache(conn, await fetchDepartures(conn, MAX_ROWS, loaded.config.changePenaltyMin), true)
+        saveCache(conn, await fetchDepartures(conn, MAX_ROWS, loaded.config), true)
       } catch (e) {
         console.error(e)   // the widget then fetches itself and shows "Offline" if that fails too
       }

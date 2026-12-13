@@ -6,6 +6,7 @@ import {
   Text, TextField, VStack, Widget, useState,
 } from "scripting"
 import { EXAMPLE_CONFIG, parseConfig, searchStations } from "./commute"
+import { dbDepartures } from "./db"
 import type { StationHit } from "./commute"
 import { configPath, loadConfig, saveConfig } from "./config"
 
@@ -33,7 +34,8 @@ function SetupView({ init }: { init: { text: string, status: Status } }) {
   function validate() {
     try {
       const c = parseConfig(text)
-      setStatus({ kind: "ok", text: `Looks good: ${c.connections.length} connection(s).` })
+      setStatus({ kind: "ok", text: `Looks good: ${c.connections.length} connection(s). ` +
+        (c.db ? "DB key set: tap Check DB key to test it." : "No DB key: BVG times only.") })
     } catch (e) { setStatus({ kind: "error", text: String((e as Error).message ?? e) }) }
   }
 
@@ -44,6 +46,21 @@ function SetupView({ init }: { init: { text: string, status: Status } }) {
       Widget.reloadAll()
       setStatus({ kind: "ok", text: `Saved ${c.connections.length} connection(s). Widgets are reloading.` })
     } catch (e) { setStatus({ kind: "error", text: "Not saved:\n" + String((e as Error).message ?? e) }) }
+  }
+
+  /** Asks DB for the next trains at the first connection's start, to prove the key works. */
+  async function checkDb() {
+    try {
+      const c = parseConfig(text)
+      if (!c.db) { setStatus({ kind: "info", text: 'No "db" key in the config: the widget uses BVG only.' }); return }
+      const from = c.connections[0].from
+      setStatus({ kind: "info", text: "Asking DB…" })
+      const now = Date.now()
+      // Berlin DHID pattern; the widget asks BVG for the exact one
+      const trains = await dbDepartures(c.db, `de:11000:${from.id}`, now, now + 60 * 60000)
+      setStatus({ kind: "ok", text: `DB key works: ${trains.length} S-Bahn/regional departures from ${from.name} in the next hour` +
+        (trains.length ? ` (next: ${trains[0].line}).` : ".") })
+    } catch (e) { setStatus({ kind: "error", text: "DB check failed:\n" + String((e as Error).message ?? e) }) }
   }
 
   async function search() {
@@ -101,6 +118,7 @@ function SetupView({ init }: { init: { text: string, status: Status } }) {
           <Spacer />
           <Button title="Save" action={save} buttonStyle="borderedProminent" />
         </HStack>
+        <Button title="Check DB key" action={checkDb} buttonStyle="bordered" />
         {status ? <Text font={13} foregroundStyle={color}>{status.text}</Text> : null}
       </Section>
 
