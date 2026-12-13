@@ -1,7 +1,7 @@
-// widget.tsx — the home-screen widget
+// widget.tsx — the Home Screen and Lock Screen widget
 import {
-  Button, Capsule, HStack, Image, Spacer, Text, TimerIntervalLabel,
-  VStack, Widget,
+  AccessoryWidgetBackground, Button, Capsule, HStack, Image, Spacer, Text, TimerIntervalLabel,
+  VStack, Widget, ZStack,
 } from "scripting"
 import type { VirtualNode } from "scripting"
 import { RefreshIntent } from "./app_intents"
@@ -10,9 +10,13 @@ import {
 } from "./commute"
 import type { Connection, Departure, CommuteConfig } from "./commute"
 import { loadConfig } from "./config"
-import { FRESH_MS, readCache, saveCache } from "./refresh"
+import { FRESH_MS, MAX_ROWS, readCache, saveCache } from "./refresh"
 
-const ROWS: Record<string, number> = { systemSmall: 3, systemMedium: 4, systemLarge: 9, systemExtraLarge: 9 }
+const ROWS: Record<string, number> = {
+  systemSmall: 3, systemMedium: 4, systemLarge: 9, systemExtraLarge: 9,
+  accessoryRectangular: 2, accessoryCircular: 1,   // Lock Screen
+}
+const isLockScreen = () => String(Widget.family).startsWith("accessory")
 
 // Layout in points. Heights are estimates of SF text line heights (about 1.2 × font size), used to
 // work out how many rows fit, so the content never overflows and gets cropped at the top and bottom.
@@ -26,7 +30,7 @@ const FOOTER_H = 12    // 10 pt "Updated" line
 function rowsThatFit(): number {
   const max = ROWS[Widget.family] ?? 4
   const h = Widget.displaySize?.height
-  if (!h) return max
+  if (!h || isLockScreen()) return max   // Lock Screen layouts are fixed
   // children: header, n rows, spacer, footer → n + 2 gaps
   const free = h - PAD.top - PAD.bottom - HEADER_H - FOOTER_H - 2 * GAP
   return Math.max(1, Math.min(max, Math.floor(free / (ROW_H + GAP))))
@@ -132,7 +136,8 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
     manual = cached.manual
   } else {
     try {
-      deps = await fetchDepartures(conn, count, cfg.changePenaltyMin)
+      // always fetch the most any size shows: Home and Lock Screen widgets share the saved times
+      deps = await fetchDepartures(conn, MAX_ROWS, cfg.changePenaltyMin)
       saveCache(conn, deps)
     } catch (e) {
       offline = true
@@ -142,7 +147,7 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   }
   deps = deps.slice(0, count)
 
-  const view = <Shell>
+  const view = isLockScreen() ? lockLive(conn, deps, offline, t) : <Shell>
     <Header title={`${conn.from.name} → ${conn.to.name}`} turnedAt={manual ? updated : undefined} />
     {deps.length
       ? deps.map(d => <Row d={d} compact={Widget.family === "systemSmall"} now={t} />)
@@ -165,7 +170,8 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
 
 function idleView(cfg: CommuteConfig, now: Date) {
   const nx = nextConnection(cfg.connections, now)
-  const view = <Shell>
+  const when = nx ? (nx.start.toDateString() === now.toDateString() ? "Today" : DAYS[nx.start.getDay()]) + " " + nx.c.start : ""
+  const view = isLockScreen() ? lockMessage("No commute now", nx ? `Next: ${when}` : "", nx ? `${nx.c.from.name} → ${nx.c.to.name}` : "") : <Shell>
     <Header title="No commute now" />
     {nx
       ? <VStack alignment="leading" spacing={2}>
@@ -180,9 +186,59 @@ function idleView(cfg: CommuteConfig, now: Date) {
   return { view, next: nx ? nx.start : new Date(now.getTime() + 60 * 60000) }
 }
 
+// ---- Lock Screen (accessory) layouts. iOS draws these in one tint, so no colours here. ----
+
+/** Circular: next line and a countdown. Rectangular: route plus the next two departures. */
+function lockLive(conn: Connection, deps: Departure[], offline: boolean, t: number): VirtualNode {
+  if (Widget.family === "accessoryCircular") {
+    const d = deps.find(d => !d.cancelled)
+    return <ZStack>
+      <AccessoryWidgetBackground />
+      {d
+        ? <VStack spacing={0}>
+            <Text font={11} fontWeight="bold" lineLimit={1} minScaleFactor={0.6}>{d.line}</Text>
+            <TimerIntervalLabel from={t} to={Math.max(d.actual, t)} countsDown showsHours={false}
+              font={12} fontWeight="semibold" monospacedDigit multilineTextAlignment="center"
+              frame={{ width: 44 }} />
+          </VStack>
+        : <Image systemName={offline ? "wifi.slash" : "tram.fill"} font={18} />}
+    </ZStack>
+  }
+  return <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+    <Text font={13} fontWeight="bold" lineLimit={1} minScaleFactor={0.7}>{conn.from.name} → {conn.to.name}</Text>
+    {deps.length
+      ? deps.map(d => <HStack spacing={5}>
+          <Text font={12} fontWeight="semibold" lineLimit={1} frame={{ width: 30, alignment: "leading" }}>{d.line}</Text>
+          <Text font={12} monospacedDigit lineLimit={1} strikethrough={d.cancelled ? "label" : undefined}>
+            {hhmm(d.actual) + (d.delay > 0 && !d.cancelled ? ` +${d.delay}` : "") + (d.via.length ? " ⇄" : "")}
+          </Text>
+          <Spacer />
+          {d.cancelled
+            ? <Text font={12}>cancelled</Text>
+            : <TimerIntervalLabel from={t} to={Math.max(d.actual, t)} countsDown showsHours={false}
+                font={12} fontWeight="semibold" monospacedDigit multilineTextAlignment="trailing"
+                frame={{ width: 40, alignment: "trailing" }} />}
+        </HStack>)
+      : <Text font={12}>{offline ? "Offline" : "No departures"}</Text>}
+  </VStack>
+}
+
+/** Up to three short lines (circular shows an icon only). */
+function lockMessage(title: string, line1: string, line2: string): VirtualNode {
+  if (Widget.family === "accessoryCircular") return <ZStack>
+    <AccessoryWidgetBackground />
+    <Image systemName="tram.fill" font={18} />
+  </ZStack>
+  return <VStack alignment="leading" spacing={1} frame={{ maxWidth: "infinity", alignment: "leading" }}>
+    <Text font={13} fontWeight="bold" lineLimit={1}>{title}</Text>
+    {line1 ? <Text font={12} lineLimit={1} minScaleFactor={0.8}>{line1}</Text> : null}
+    {line2 ? <Text font={12} lineLimit={1} minScaleFactor={0.7}>{line2}</Text> : null}
+  </VStack>
+}
+
 /** Shown when no (valid) config is saved yet — never crash or hang. */
 function setupView(reason: "missing" | "invalid") {
-  const view = <Shell>
+  const view = isLockScreen() ? lockMessage("Commute", reason === "missing" ? "Open the script" : "Config problem", "to set it up") : <Shell>
     <HStack spacing={6}>
       <Image systemName="tram.fill" font={14} foregroundStyle="systemGreen" />
       <Text font={14} fontWeight="bold">Commute</Text>
@@ -213,7 +269,7 @@ async function main() {
   } catch (e) {
     // Show the error on the widget instead of hanging
     console.error(e)
-    Widget.present(
+    Widget.present(isLockScreen() ? lockMessage("Commute", "Widget error", String(e)) :
       <VStack alignment="leading" spacing={4} padding={{ horizontal: 14, vertical: 12 }}>
         <Text font={12} fontWeight="bold" foregroundStyle="systemRed">Widget error</Text>
         <Text font={10} lineLimit={6}>{String(e)}</Text>

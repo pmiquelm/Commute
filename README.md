@@ -12,6 +12,8 @@ next public-transport connections for your commute in Berlin/Brandenburg, using 
 - Refresh button on the widget (the arrow turns and "Updated" goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
   and an offline fallback showing the last saved times.
 - Outside your windows it shows the next upcoming connection.
+- **Lock Screen widgets** too: rectangular (route + next two departures with countdowns) and
+  circular (next line + countdown).
 
 ## Install
 
@@ -27,6 +29,8 @@ Run the script (▶︎). A setup screen opens:
 1. **Config** — paste your config JSON (an example is pre-filled), tap **Validate**, then **Save**.
 2. **Find station IDs** — search a station name and tap a result to copy its `{ "id", "name" }`.
 3. **Preview widget** to check, then add a *Scripting* widget to your Home Screen and pick this script.
+   For the Lock Screen: long-press the Lock Screen → Customize → Lock Screen → tap the widget area →
+   *Scripting* → rectangular or circular, then tap it and pick this script.
 
 ### Config format
 
@@ -73,7 +77,7 @@ to fetch journeys for your stations.
 | File | Purpose |
 | --- | --- |
 | `index.tsx` | Setup screen (runs when you tap ▶︎) |
-| `widget.tsx` | The widget |
+| `widget.tsx` | The widget (Home Screen and Lock Screen sizes) |
 | `commute.ts` | Config validation, schedule logic, BVG API (no UI) |
 | `config.ts` | Reads/writes the private config file |
 | `refresh.ts` | Last fetched departures, shared by widget and refresh button |
