@@ -10,7 +10,7 @@ import {
 } from "./commute"
 import type { Connection, Departure, CommuteConfig } from "./commute"
 import { loadConfig } from "./config"
-import { FRESH_MS, MAX_ROWS, readCache, saveCache } from "./refresh"
+import { FRESH_MS, GONE_AFTER_MS, MAX_ROWS, readCache, saveCache } from "./refresh"
 
 const ROWS: Record<string, number> = {
   systemSmall: 3, systemMedium: 4, systemLarge: 9, systemExtraLarge: 9,
@@ -163,7 +163,10 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
 
   // Ask iOS to re-run when the first train leaves, every ~5 min, or when the window closes.
   const candidates = [t + 5 * 60000, windowEnd(conn, now).getTime()]
-  if (deps.length) candidates.push(deps[0].actual + 30000)
+  // Rows are sorted by arrival, so the next train to leave isn't always the first row.
+  // A minute after it leaves, redraw so it drops off.
+  const upcoming = deps.filter(d => !d.cancelled && d.actual > t - GONE_AFTER_MS).map(d => d.actual)
+  if (upcoming.length) candidates.push(Math.min(...upcoming) + GONE_AFTER_MS)
   const next = new Date(Math.max(t + 60000, Math.min(...candidates)))
   return { view, next }
 }

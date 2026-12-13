@@ -8,6 +8,8 @@ const CACHE_KEY = "commute.lastDepartures"
 export const MAX_ROWS = 9
 /** Saved times younger than this are shown as-is instead of asking BVG again. */
 export const FRESH_MS = 30000
+/** A train stays on the widget this long after it has left, then goes at the next redraw. */
+export const GONE_AFTER_MS = 60000
 
 const keyOf = (c: Connection) => `${c.from.id}-${c.to.id}`
 
@@ -25,7 +27,7 @@ export function readCache(conn: Connection, now: Date): Cached | null {
     if (!cached || cached.key !== keyOf(conn)) return null
     const deps = (cached.deps as Departure[])
       .map(d => ({ ...d, via: d.via || [] }))
-      .filter(d => d.actual > now.getTime() - 30000)
+      .filter(d => d.actual > now.getTime() - GONE_AFTER_MS)
     return { at: Number(cached.at) || 0, deps, manual: cached.manual === true }
   } catch (_) { return null }
 }
