@@ -134,7 +134,7 @@ export async function fetchDepartures(
     `&results=${count + 6}&stopovers=false&remarks=false&language=en`
   const data = await getJSON(url)
 
-  const cutoff = Date.now() - 30 * 1000
+  const cutoff = Date.now() - 60 * 1000   // keep trains for a minute after they leave
   const seen = new Set<string>()
   return (data.journeys || []).map((j: any): Departure => {
     const legs = j.legs.filter((l: any) => !l.walking)
