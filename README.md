@@ -26,9 +26,11 @@ next public-transport connections for your commute in Berlin/Brandenburg, using 
 
 Run the script (▶︎). A setup screen opens:
 
-1. **Config** — paste your config JSON (an example is pre-filled), tap **Validate**, then **Save**.
-2. **Find station IDs** — search a station name and tap a result to copy its `{ "id", "name" }`.
-3. **Preview widget** to check, then add a *Scripting* widget to your Home Screen and pick this script.
+1. **Add connection** — search and pick the From and To stations, choose the days and the time
+   window, tap **Done**. Tap a connection to edit it, swipe left to delete it.
+2. Optionally enter a **DB key** (see below) and tap **Check DB key**.
+3. Tap **Save**. (Prefer JSON? Use **Advanced → Edit as JSON**; the format is below.)
+4. **Preview widget** to check, then add a *Scripting* widget to your Home Screen and pick this script.
    For the Lock Screen: long-press the Lock Screen → Customize → Lock Screen → tap the widget area →
    *Scripting* → rectangular or circular, then tap it and pick this script.
 
@@ -67,7 +69,7 @@ platform and arrival from Deutsche Bahn's own system (the one behind the platfor
 
 1. Register at the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/),
    create an application and subscribe it to **OpenBoards** (free plan).
-2. Add `"db": { "clientId": "…", "apiKey": "…" }` to your config, Save, and tap **Check DB key**.
+2. Enter the client ID and API key under **DB times** in the setup screen, tap **Check DB key**, then **Save**.
 
 The footer shows "· DB" when DB times are in use. If DB fails, the widget uses BVG's times; if BVG
 fails, it shows direct S-Bahn/regional trains from DB alone; if both fail, the last saved times.
@@ -90,7 +92,7 @@ to fetch journeys for your stations, and, if you add a DB key, to `apis.deutsche
 
 | File | Purpose |
 | --- | --- |
-| `index.tsx` | Setup screen (runs when you tap ▶︎) |
+| `index.tsx` | Setup screen: connection editor, DB key, JSON (runs when you tap ▶︎) |
 | `widget.tsx` | The widget (Home Screen and Lock Screen sizes) |
 | `commute.ts` | Config validation, schedule logic, BVG API, combining BVG and DB (no UI) |
 | `db.ts` | DB OpenBoards API (departure and arrival boards) |
