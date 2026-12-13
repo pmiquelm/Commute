@@ -161,8 +161,10 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
     </Text>
   </Shell>
 
-  // Ask iOS to re-run when the first train leaves, every ~5 min, or when the window closes.
-  const candidates = [t + 5 * 60000, windowEnd(conn, now).getTime()]
+  // Ask iOS to re-run a minute after the next train leaves, or when the window closes, with a
+  // 15-minute fallback. Kept sparse on purpose: each widget gets a daily budget of redraws, and
+  // leaving some unused lets iOS redraw the widget when you look at it.
+  const candidates = [t + 15 * 60000, windowEnd(conn, now).getTime()]
   // Rows are sorted by arrival, so the next train to leave isn't always the first row.
   // A minute after it leaves, redraw so it drops off.
   const upcoming = deps.filter(d => !d.cancelled && d.actual > t - GONE_AFTER_MS).map(d => d.actual)
