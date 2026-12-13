@@ -48,21 +48,10 @@ const pad = (n: number) => String(n).padStart(2, "0")
 const hhmm = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-/** `turnedAt`: when the refresh button last fetched; the arrow does one turn when it changes. */
-function RefreshButton({ turnedAt }: { turnedAt?: number }) {
-  return <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
-    {turnedAt
-      ? <Image systemName="arrow.clockwise" font={13} fontWeight="semibold" foregroundStyle="systemGreen"
-          symbolEffect={{ effect: "rotateClockwise", value: turnedAt, options: { nonRepeating: true } }} />
-      : <Image systemName="arrow.clockwise" font={13} fontWeight="semibold" foregroundStyle="secondaryLabel" />}
-  </Button>
-}
-
-function Header({ title, turnedAt }: { title: string, turnedAt?: number }) {
+function Header({ title }: { title: string }) {
   return <HStack>
     <Text font={14} fontWeight="bold" lineLimit={1} minScaleFactor={0.7}>{title}</Text>
     <Spacer />
-    <RefreshButton turnedAt={turnedAt} />
   </HStack>
 }
 
@@ -112,13 +101,19 @@ function Row({ d, compact, now }: { d: Departure, compact: boolean, now: number 
   </HStack>
 }
 
+/** The whole widget is one button: tap anywhere to refresh (budget-free; it dims while pressed). */
 function Shell({ children }: { children: VirtualNode | VirtualNode[] }) {
-  return <VStack
-    alignment="leading" spacing={GAP}
-    padding={{ horizontal: PAD.side, top: PAD.top, bottom: PAD.bottom }}
-    frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+  return <Button
+    intent={RefreshIntent(undefined)} buttonStyle="plain"
+    frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
     widgetBackground={{ light: "white", dark: "#1c1c1e" }}
-  >{children}</VStack>
+  >
+    <VStack
+      alignment="leading" spacing={GAP}
+      padding={{ horizontal: PAD.side, top: PAD.top, bottom: PAD.bottom }}
+      frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}
+    >{children}</VStack>
+  </Button>
 }
 
 async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
@@ -148,7 +143,7 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   deps = deps.slice(0, count)
 
   const view = isLockScreen() ? lockLive(conn, deps, offline, t) : <Shell>
-    <Header title={`${conn.from.name} → ${conn.to.name}`} turnedAt={manual ? updated : undefined} />
+    <Header title={`${conn.from.name} → ${conn.to.name}`} />
     {deps.length
       ? deps.map(d => <Row d={d} compact={Widget.family === "systemSmall"} now={t} />)
       : <Text font={12} foregroundStyle="secondaryLabel">
@@ -252,7 +247,6 @@ function setupView(reason: "missing" | "invalid") {
       <Image systemName="tram.fill" font={14} foregroundStyle="systemGreen" />
       <Text font={14} fontWeight="bold">Commute</Text>
       <Spacer />
-      <RefreshButton />
     </HStack>
     <Text font={12} lineLimit={3} minScaleFactor={0.8}>
       {reason === "missing" ? "Open the Commute script to set up your connections." : "Your config has a problem. Open the Commute script to fix it."}
@@ -279,11 +273,11 @@ async function main() {
     // Show the error on the widget instead of hanging
     console.error(e)
     Widget.present(isLockScreen() ? lockMessage("Commute", "Widget error", String(e)) :
-      <VStack alignment="leading" spacing={4} padding={{ horizontal: 14, vertical: 12 }}>
+      <Shell>
         <Text font={12} fontWeight="bold" foregroundStyle="systemRed">Widget error</Text>
         <Text font={10} lineLimit={6}>{String(e)}</Text>
-        <RefreshButton />
-      </VStack>,
+        <Text font={10} foregroundStyle="secondaryLabel">Tap to try again</Text>
+      </Shell>,
       { reloadPolicy: { policy: "after", date: new Date(Date.now() + 5 * 60000) } }
     )
   }

@@ -9,7 +9,7 @@ next public-transport connections for your commute in Berlin/Brandenburg, using 
   meaningfully faster (configurable penalty per change).
 - Sorted by arrival time, with delay, platform, the lines you change to, and a **live countdown**
   that ticks on the Home Screen.
-- Refresh button on the widget (the arrow turns and "Updated" goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
+- Tap the widget to refresh it ("Updated" goes green once new times arrive), smart reloads (when the first train leaves / the window closes),
   and an offline fallback showing the last saved times.
 - Outside your windows it shows the next upcoming connection.
 - **Lock Screen widgets** too: rectangular (route + next two departures with countdowns; tap it to
@@ -97,8 +97,8 @@ to fetch journeys for your stations, and, if you add a DB key, to `apis.deutsche
 | `commute.ts` | Config validation, schedule logic, BVG API, combining BVG and DB (no UI) |
 | `db.ts` | DB OpenBoards API (departure and arrival boards) |
 | `config.ts` | Reads/writes the private config file |
-| `refresh.ts` | Last fetched departures, shared by widget and refresh button |
-| `app_intents.tsx` | Refresh button intent |
+| `refresh.ts` | Last fetched departures, shared by the widget and the tap-to-refresh intent |
+| `app_intents.tsx` | Tap-to-refresh intent |
 
 ## Credits
 
