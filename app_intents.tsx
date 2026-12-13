@@ -1,4 +1,4 @@
-// app_intents.tsx — the refresh button on the widget runs this
+// app_intents.tsx — tapping a widget runs this to refresh it
 import { AppIntentManager, AppIntentProtocol, Widget } from "scripting"
 import { activeConnection, fetchDepartures } from "./commute"
 import { loadConfig } from "./config"
