@@ -137,7 +137,7 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
   } else {
     try {
       // always fetch the most any size shows: Home and Lock Screen widgets share the saved times
-      deps = await fetchDepartures(conn, MAX_ROWS, cfg.changePenaltyMin)
+      deps = await fetchDepartures(conn, MAX_ROWS, cfg)
       saveCache(conn, deps)
     } catch (e) {
       offline = true
@@ -157,7 +157,8 @@ async function liveView(conn: Connection, cfg: CommuteConfig, now: Date) {
     <Spacer />
     <Text font={10} fontWeight={manual ? "semibold" : undefined}
       foregroundStyle={offline ? "systemOrange" : manual ? "systemGreen" : "tertiaryLabel"}>
-      {offline ? `Offline · showing saved times` : manual ? `✓ Updated ${hhmm(updated)}` : `Updated ${hhmm(updated)}`}
+      {(offline ? `Offline · showing saved times` : (manual ? "✓ " : "") + `Updated ${hhmm(updated)}`) +
+        (deps.some(d => d.src === "db") ? " · DB" : "")}
     </Text>
   </Shell>
 
