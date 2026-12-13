@@ -10,7 +10,7 @@ export type DbKey = { clientId: string, apiKey: string }
 /** One train at one station, as DB reports it. Times are ms timestamps. */
 export type DbEvent = {
   journeyId: string       // DB's ID of the whole train run, the same at every station
-  number: number          // train number; equals BVG's `fahrtNr` for S-Bahn and regional trains
+  number: number          // DB train number (not the same numbering as BVG's `fahrtNr`)
   line: string            // e.g. "S47", "RE1"
   planned: number
   time: number            // best known time: forecast or actual
@@ -25,7 +25,7 @@ async function board(kind: "departures" | "arrivals", key: DbKey, dhid: string,
     headers: {
       "DB-Client-ID": key.clientId,
       "DB-Api-Key": key.apiKey,
-      "Accept": "application/vnd.de.db.ris+json",
+      "Accept": "application/json",   // the documented vnd.de.db.ris+json type gets "406 Not Acceptable"
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -58,5 +58,8 @@ export const dbDepartures = (key: DbKey, dhid: string, from: number, to: number)
 export const dbArrivals = (key: DbKey, dhid: string, from: number, to: number) =>
   board("arrivals", key, dhid, from, to)
 
-/** Lookup key for matching a BVG leg to a DB event: train number + scheduled time. */
-export const matchKey = (number: number, planned: number) => `${number}|${planned}`
+/**
+ * Lookup key for matching a BVG leg to a DB event at the same station: line + scheduled time.
+ * (Train numbers can't be used: BVG and DB number the same S-Bahn differently.)
+ */
+export const matchKey = (line: string, planned: number) => `${line.replace(/\s+/g, "")}|${planned}`

@@ -145,10 +145,10 @@ export async function searchStations(query: string): Promise<StationHit[]> {
 // ---- Departures: BVG plans the route; DB, if you have a key, corrects S-Bahn/regional times ----
 
 const RAIL = new Set(["suburban", "regional", "express"])   // BVG products DB has data for
-const isRail = (leg: any) => !!(leg && leg.line && RAIL.has(leg.line.product) && leg.line.fahrtNr)
+const isRail = (leg: any) => !!(leg && leg.line && RAIL.has(leg.line.product) && leg.line.name)
 
 /** A rail leg end, to look up in DB's board at that station. */
-type LegRef = { stop: string, number: number, planned: number }
+type LegRef = { stop: string, line: string, planned: number }
 type Raw = Departure & { depRef?: LegRef, arrRef?: LegRef }
 
 async function bvgDepartures(c: Connection, count: number): Promise<Raw[]> {
@@ -172,9 +172,9 @@ async function bvgDepartures(c: Connection, count: number): Promise<Raw[]> {
       cancelled: legs.some((l: any) => l.cancelled),
       src: "bvg",
       depRef: isRail(first)
-        ? { stop: first.origin.id, number: Number(first.line.fahrtNr), planned: Date.parse(first.plannedDeparture) } : undefined,
+        ? { stop: first.origin.id, line: first.line.name, planned: Date.parse(first.plannedDeparture) } : undefined,
       arrRef: isRail(last)
-        ? { stop: last.destination.id, number: Number(last.line.fahrtNr), planned: Date.parse(last.plannedArrival) } : undefined,
+        ? { stop: last.destination.id, line: last.line.name, planned: Date.parse(last.plannedArrival) } : undefined,
     }
   })
 }
@@ -190,7 +190,7 @@ async function dhidOf(stopId: string): Promise<string> {
   return `de:11000:${stopId}`   // Berlin's DHID pattern; good enough if BVG can't be asked
 }
 
-/** Board events at each stop, keyed by train number + scheduled time. Failures just leave gaps. */
+/** Board events at each stop, keyed by line + scheduled time. Failures just leave gaps. */
 async function boards(kind: "dep" | "arr", key: DbKey, refs: LegRef[]): Promise<Map<string, DbEvent>> {
   const out = new Map<string, DbEvent>()
   const byStop = new Map<string, LegRef[]>()
@@ -201,7 +201,7 @@ async function boards(kind: "dep" | "arr", key: DbKey, refs: LegRef[]): Promise<
       const from = Math.min(...times) - 5 * 60000, to = Math.max(...times) + 5 * 60000
       const dhid = await dhidOf(stop)
       const events = kind === "dep" ? await dbDepartures(key, dhid, from, to) : await dbArrivals(key, dhid, from, to)
-      for (const e of events) out.set(matchKey(e.number, e.planned), e)
+      for (const e of events) out.set(matchKey(e.line, e.planned), e)
     } catch (e) { console.error(e) }
   }))
   return out
@@ -214,7 +214,7 @@ async function correctWithDb(raws: Raw[], key: DbKey) {
   if (!depRefs.length && !arrRefs.length) return
   const [deps, arrs] = await Promise.all([boards("dep", key, depRefs), boards("arr", key, arrRefs)])
   for (const r of raws) {
-    const d = r.depRef && deps.get(matchKey(r.depRef.number, r.depRef.planned))
+    const d = r.depRef && deps.get(matchKey(r.depRef.line, r.depRef.planned))
     if (d) {
       r.actual = d.time
       r.delay = Math.max(0, Math.round((d.time - d.planned) / 60000))
@@ -222,7 +222,7 @@ async function correctWithDb(raws: Raw[], key: DbKey) {
       if (d.cancelled) r.cancelled = true
       r.src = "db"
     }
-    const a = r.arrRef && arrs.get(matchKey(r.arrRef.number, r.arrRef.planned))
+    const a = r.arrRef && arrs.get(matchKey(r.arrRef.line, r.arrRef.planned))
     if (a) {
       r.arrival = a.time
       if (a.cancelled) r.cancelled = true
@@ -272,6 +272,7 @@ export async function fetchDepartures(
     if (!cfg.db) throw e
     console.error(e)
     raws = await dbOnlyDepartures(c, cfg.db)   // throws too if DB is also down
+    if (!raws.length) throw e   // e.g. a U-Bahn trip DB doesn't cover: treat as offline (saved times)
   }
 
   const cutoff = Date.now() - 60 * 1000   // keep trains for a minute after they leave
