@@ -144,6 +144,9 @@ export async function searchStations(query: string): Promise<StationHit[]> {
 
 // ---- Departures: BVG plans the route; DB, if you have a key, corrects S-Bahn/regional times ----
 
+// How far back to look for late trains (a train more than this late is not shown).
+const LOOKBACK_MIN = 20
+
 const RAIL = new Set(["suburban", "regional", "express"])   // BVG products DB has data for
 const isRail = (leg: any) => !!(leg && leg.line && RAIL.has(leg.line.product) && leg.line.name)
 
@@ -153,8 +156,12 @@ type Raw = Departure & { depRef?: LegRef, arrRef?: LegRef }
 
 async function bvgDepartures(c: Connection, count: number): Promise<Raw[]> {
   // All routes (direct and with changes); BVG already drops routes that are clearly worse.
-  const url = `${API}/journeys?from=${c.from.id}&to=${c.to.id}` +
-    `&results=${count + 6}&stopovers=false&remarks=false&language=en`
+  // BVG searches by *scheduled* time, so a train due 2 min ago but running 3 min late would be
+  // missing if we searched from now. Search from LOOKBACK_MIN ago; trains that are really gone
+  // are dropped later by the cutoff in fetchDepartures.
+  const since = new Date(Date.now() - LOOKBACK_MIN * 60000).toISOString()
+  const url = `${API}/journeys?from=${c.from.id}&to=${c.to.id}&departure=${encodeURIComponent(since)}` +
+    `&results=${count + 10}&stopovers=false&remarks=false&language=en`
   const data = await getJSON(url)
   return (data.journeys || []).map((j: any): Raw => {
     const legs = j.legs.filter((l: any) => !l.walking)
@@ -235,7 +242,7 @@ async function dbOnlyDepartures(c: Connection, key: DbKey): Promise<Raw[]> {
   const now = Date.now()
   const [fromDhid, toDhid] = await Promise.all([dhidOf(c.from.id), dhidOf(c.to.id)])
   const [deps, arrs] = await Promise.all([
-    dbDepartures(key, fromDhid, now - 2 * 60000, now + 90 * 60000),
+    dbDepartures(key, fromDhid, now - LOOKBACK_MIN * 60000, now + 90 * 60000),
     dbArrivals(key, toDhid, now, now + 180 * 60000),
   ])
   const arrByTrain = new Map(arrs.map(a => [a.journeyId, a] as [string, DbEvent]))
